@@ -82,17 +82,26 @@ class RoomInventory {
     public int getAvailability(String roomType) {
         return inventory.getOrDefault(roomType, 0);
     }
+}
 
-    public void updateAvailability(String roomType, int newCount) {
-        inventory.put(roomType, newCount);
+class RoomSearchService {
+    private RoomInventory inventory;
+    private Room[] rooms;
+
+    public RoomSearchService(RoomInventory inventory, Room[] rooms) {
+        this.inventory = inventory;
+        this.rooms = rooms;
     }
 
-    public void displayInventory() {
-        System.out.println("Current Room Inventory:");
-        for (String roomType : inventory.keySet()) {
-            System.out.println(roomType + " - Available: " + inventory.get(roomType));
+    public void displayAvailableRooms() {
+        System.out.println("Available Rooms:");
+        for (Room room : rooms) {
+            if (inventory.getAvailability(room.getRoomType()) > 0) {
+                room.displayDetails();
+                System.out.println("Available: " + inventory.getAvailability(room.getRoomType()));
+                System.out.println();
+            }
         }
-        System.out.println();
     }
 }
 
@@ -104,22 +113,16 @@ public class Bookmystayapp{
 
         RoomInventory inventory = new RoomInventory();
         inventory.registerRoomType(singleRoom.getRoomType(), 5);
-        inventory.registerRoomType(doubleRoom.getRoomType(), 3);
+        inventory.registerRoomType(doubleRoom.getRoomType(), 0);
         inventory.registerRoomType(suiteRoom.getRoomType(), 2);
 
-        System.out.println("Welcome to Book My Stay App - Centralized Inventory");
-        System.out.println("--------------------------------------------------");
-        singleRoom.displayDetails();
-        doubleRoom.displayDetails();
-        suiteRoom.displayDetails();
-        System.out.println();
+        Room[] rooms = {singleRoom, doubleRoom, suiteRoom};
 
-        inventory.displayInventory();
+        RoomSearchService searchService = new RoomSearchService(inventory, rooms);
 
-        inventory.updateAvailability("Single Room", 4);
-        inventory.updateAvailability("Suite Room", 1);
+        System.out.println("Welcome to Book My Stay App - Room Search");
+        System.out.println("-----------------------------------------");
 
-        System.out.println("Updated Inventory:");
-        inventory.displayInventory();
+        searchService.displayAvailableRooms();
     }
 }

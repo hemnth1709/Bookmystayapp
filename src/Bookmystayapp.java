@@ -1,128 +1,79 @@
-import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.Queue;
 
-abstract class Room {
+class Reservation {
+    private String guestName;
     private String roomType;
-    private int numberOfBeds;
-    private double size;
-    private double pricePerNight;
 
-    public Room(String roomType, int numberOfBeds, double size, double pricePerNight) {
+    public Reservation(String guestName, String roomType) {
+        this.guestName = guestName;
         this.roomType = roomType;
-        this.numberOfBeds = numberOfBeds;
-        this.size = size;
-        this.pricePerNight = pricePerNight;
+    }
+
+    public String getGuestName() {
+        return guestName;
     }
 
     public String getRoomType() {
         return roomType;
     }
 
-    public int getNumberOfBeds() {
-        return numberOfBeds;
-    }
-
-    public double getSize() {
-        return size;
-    }
-
-    public double getPricePerNight() {
-        return pricePerNight;
-    }
-
-    public abstract void displayDetails();
-}
-
-class SingleRoom extends Room {
-    public SingleRoom() {
-        super("Single Room", 1, 20.0, 50.0);
-    }
-
-    @Override
-    public void displayDetails() {
-        System.out.println(getRoomType() + " - Beds: " + getNumberOfBeds() +
-                ", Size: " + getSize() + " sqm, Price: $" + getPricePerNight());
+    public void displayReservation() {
+        System.out.println("Guest: " + guestName + ", Requested Room: " + roomType);
     }
 }
 
-class DoubleRoom extends Room {
-    public DoubleRoom() {
-        super("Double Room", 2, 30.0, 80.0);
+class BookingRequestQueue {
+    private Queue<Reservation> queue;
+
+    public BookingRequestQueue() {
+        queue = new LinkedList<>();
     }
 
-    @Override
-    public void displayDetails() {
-        System.out.println(getRoomType() + " - Beds: " + getNumberOfBeds() +
-                ", Size: " + getSize() + " sqm, Price: $" + getPricePerNight());
-    }
-}
-
-class SuiteRoom extends Room {
-    public SuiteRoom() {
-        super("Suite Room", 3, 50.0, 150.0);
+    public void addRequest(Reservation reservation) {
+        queue.add(reservation);
     }
 
-    @Override
-    public void displayDetails() {
-        System.out.println(getRoomType() + " - Beds: " + getNumberOfBeds() +
-                ", Size: " + getSize() + " sqm, Price: $" + getPricePerNight());
-    }
-}
-
-class RoomInventory {
-    private HashMap<String, Integer> inventory;
-
-    public RoomInventory() {
-        inventory = new HashMap<>();
+    public Reservation pollRequest() {
+        return queue.poll();
     }
 
-    public void registerRoomType(String roomType, int count) {
-        inventory.put(roomType, count);
+    public boolean isEmpty() {
+        return queue.isEmpty();
     }
 
-    public int getAvailability(String roomType) {
-        return inventory.getOrDefault(roomType, 0);
-    }
-}
-
-class RoomSearchService {
-    private RoomInventory inventory;
-    private Room[] rooms;
-
-    public RoomSearchService(RoomInventory inventory, Room[] rooms) {
-        this.inventory = inventory;
-        this.rooms = rooms;
-    }
-
-    public void displayAvailableRooms() {
-        System.out.println("Available Rooms:");
-        for (Room room : rooms) {
-            if (inventory.getAvailability(room.getRoomType()) > 0) {
-                room.displayDetails();
-                System.out.println("Available: " + inventory.getAvailability(room.getRoomType()));
-                System.out.println();
-            }
+    public void displayQueue() {
+        System.out.println("Current Booking Request Queue:");
+        for (Reservation r : queue) {
+            r.displayReservation();
         }
+        System.out.println();
     }
 }
 
 public class Bookmystayapp{
     public static void main(String[] args) {
-        Room singleRoom = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suiteRoom = new SuiteRoom();
+        BookingRequestQueue requestQueue = new BookingRequestQueue();
 
-        RoomInventory inventory = new RoomInventory();
-        inventory.registerRoomType(singleRoom.getRoomType(), 5);
-        inventory.registerRoomType(doubleRoom.getRoomType(), 0);
-        inventory.registerRoomType(suiteRoom.getRoomType(), 2);
+        Reservation r1 = new Reservation("Alice", "Single Room");
+        Reservation r2 = new Reservation("Bob", "Double Room");
+        Reservation r3 = new Reservation("Charlie", "Suite Room");
+        Reservation r4 = new Reservation("Diana", "Single Room");
 
-        Room[] rooms = {singleRoom, doubleRoom, suiteRoom};
+        requestQueue.addRequest(r1);
+        requestQueue.addRequest(r2);
+        requestQueue.addRequest(r3);
+        requestQueue.addRequest(r4);
 
-        RoomSearchService searchService = new RoomSearchService(inventory, rooms);
+        System.out.println("Welcome to Book My Stay App - Booking Requests (FIFO)");
+        System.out.println("------------------------------------------------------");
 
-        System.out.println("Welcome to Book My Stay App - Room Search");
-        System.out.println("-----------------------------------------");
+        requestQueue.displayQueue();
 
-        searchService.displayAvailableRooms();
+        System.out.println("Processing Requests in Order:");
+        while (!requestQueue.isEmpty()) {
+            Reservation r = requestQueue.pollRequest();
+            r.displayReservation();
+        }
     }
 }

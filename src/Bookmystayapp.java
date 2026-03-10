@@ -1,3 +1,5 @@
+import java.util.HashMap;
+
 abstract class Room {
     private String roomType;
     private int numberOfBeds;
@@ -66,29 +68,58 @@ class SuiteRoom extends Room {
     }
 }
 
+class RoomInventory {
+    private HashMap<String, Integer> inventory;
+
+    public RoomInventory() {
+        inventory = new HashMap<>();
+    }
+
+    public void registerRoomType(String roomType, int count) {
+        inventory.put(roomType, count);
+    }
+
+    public int getAvailability(String roomType) {
+        return inventory.getOrDefault(roomType, 0);
+    }
+
+    public void updateAvailability(String roomType, int newCount) {
+        inventory.put(roomType, newCount);
+    }
+
+    public void displayInventory() {
+        System.out.println("Current Room Inventory:");
+        for (String roomType : inventory.keySet()) {
+            System.out.println(roomType + " - Available: " + inventory.get(roomType));
+        }
+        System.out.println();
+    }
+}
+
 public class Bookmystayapp{
     public static void main(String[] args) {
         Room singleRoom = new SingleRoom();
         Room doubleRoom = new DoubleRoom();
         Room suiteRoom = new SuiteRoom();
 
-        int singleRoomAvailable = 5;
-        int doubleRoomAvailable = 3;
-        int suiteRoomAvailable = 2;
+        RoomInventory inventory = new RoomInventory();
+        inventory.registerRoomType(singleRoom.getRoomType(), 5);
+        inventory.registerRoomType(doubleRoom.getRoomType(), 3);
+        inventory.registerRoomType(suiteRoom.getRoomType(), 2);
 
-        System.out.println("Welcome to Book My Stay App - Room Details & Availability");
-        System.out.println("-----------------------------------------------------------");
-
+        System.out.println("Welcome to Book My Stay App - Centralized Inventory");
+        System.out.println("--------------------------------------------------");
         singleRoom.displayDetails();
-        System.out.println("Available: " + singleRoomAvailable);
-        System.out.println();
-
         doubleRoom.displayDetails();
-        System.out.println("Available: " + doubleRoomAvailable);
+        suiteRoom.displayDetails();
         System.out.println();
 
-        suiteRoom.displayDetails();
-        System.out.println("Available: " + suiteRoomAvailable);
-        System.out.println();
+        inventory.displayInventory();
+
+        inventory.updateAvailability("Single Room", 4);
+        inventory.updateAvailability("Suite Room", 1);
+
+        System.out.println("Updated Inventory:");
+        inventory.displayInventory();
     }
 }

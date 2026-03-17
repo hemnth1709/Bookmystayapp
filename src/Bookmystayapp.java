@@ -1,122 +1,127 @@
 import java.util.*;
+import java.util.concurrent.*;
 
-// Custom exception for booking errors
-class BookingException extends Exception {
-    public BookingException(String message) {
-        super(message);
+// Represents a hotel room
+class Room {
+    private final int roomNumber;
+    private boolean isBooked;
+
+    public Room(int roomNumber) {
+        this.roomNumber = roomNumber;
+        this.isBooked = false;
+    }
+
+    public int getRoomNumber() {
+        return roomNumber;
+    }
+
+    public boolean isBooked() {
+        return isBooked;
+    }
+
+    public void book() {
+        isBooked = true;
     }
 }
 
-// Represents the hotel inventory and bookings
-class HotelInventory {
-    private Map<String, Integer> rooms; // Room type -> available count
-    private Map<String, Stack<String>> bookedRooms; // Room type -> stack of booked room IDs
-    private int roomCounter = 1; // Unique room ID generator
+// Represents a booking request from a guest
+class BookingRequest {
+    private final String guestName;
 
-    public HotelInventory() {
-        rooms = new HashMap<>();
-        bookedRooms = new HashMap<>();
-
-        rooms.put("Single", 5);
-        rooms.put("Double", 3);
-        rooms.put("Suite", 2);
-
-        // Initialize stacks for each room type
-        for (String roomType : rooms.keySet()) {
-            bookedRooms.put(roomType, new Stack<>());
-        }
+    public BookingRequest(String guestName) {
+        this.guestName = guestName;
     }
 
-    // Validate room type
-    private void validateRoomType(String roomType) throws BookingException {
-        if (!rooms.containsKey(roomType)) {
-            throw new BookingException("Invalid room type: " + roomType);
-        }
-    }
-
-    // Book a room
-    public String bookRoom(String roomType) throws BookingException {
-        validateRoomType(roomType);
-
-        int available = rooms.get(roomType);
-        if (available <= 0) {
-            throw new BookingException("No " + roomType + " rooms available.");
-        }
-
-        // Generate room ID
-        String roomID = roomType.substring(0, 1).toUpperCase() + roomCounter++;
-        rooms.put(roomType, available - 1);
-        bookedRooms.get(roomType).push(roomID);
-
-        System.out.println("Booking successful! Room ID: " + roomID);
-        return roomID;
-    }
-
-    // Cancel a booking
-    public void cancelBooking(String roomType) throws BookingException {
-        validateRoomType(roomType);
-
-        Stack<String> roomStack = bookedRooms.get(roomType);
-
-        if (roomStack.isEmpty()) {
-            throw new BookingException("No bookings to cancel for room type: " + roomType);
-        }
-
-        // LIFO rollback: most recent booking canceled first
-        String releasedRoomID = roomStack.pop();
-        rooms.put(roomType, rooms.get(roomType) + 1);
-
-        System.out.println("Cancellation successful! Released Room ID: " + releasedRoomID);
-    }
-
-    // Display current inventory and bookings
-    public void displayInventory() {
-        System.out.println("\n=== Current Room Status ===");
-        for (String type : rooms.keySet()) {
-            System.out.println(type + " Rooms Available: " + rooms.get(type) + ", Booked: " + bookedRooms.get(type));
-        }
+    public String getGuestName() {
+        return guestName;
     }
 }
 
-// Main program
-public class Bookmystayapp {
-    public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-        HotelInventory inventory = new HotelInventory();
+// Manages hotel rooms and handles booking requests
+class Hotel {
+    private final List<Room> rooms;
+    private final Queue<BookingRequest> bookingQueue;
 
-        System.out.println("=== Welcome to Book My Stay: Booking & Cancellation System ===");
+    public Hotel(int totalRooms) {
+        rooms = new ArrayList<>();
+        for (int i = 1; i <= totalRooms; i++) {
+            rooms.add(new Room(i));
+        }
+        bookingQueue = new LinkedList<>();
+    }
 
-        while (true) {
-            System.out.println("\nOptions: book | cancel | exit");
-            System.out.print("Enter your choice: ");
-            String choice = scanner.nextLine();
+    // Add a booking request to the shared queue
+    public synchronized void addBookingRequest(BookingRequest request) {
+        bookingQueue.add(request);
+        System.out.println("Booking request added for " + request.getGuestName());
+    }
 
-            if (choice.equalsIgnoreCase("exit")) {
-                System.out.println("Exiting system. Thank you!");
-                break;
-            }
+    // Process a single booking request
+    public void processBooking() {
+        BookingRequest request;
 
-            try {
-                System.out.print("Enter Room Type (Single/Double/Suite): ");
-                String roomType = scanner.nextLine();
+        synchronized (this) { // Critical section for queue access
+            request = bookingQueue.poll();
+            if (request == null) return; // No requests to process
+        }
 
-                switch (choice.toLowerCase()) {
-                    case "book":
-                        inventory.bookRoom(roomType);
-                        break;
-                    case "cancel":
-                        inventory.cancelBooking(roomType);
-                        break;
-                    default:
-                        System.out.println("Invalid option! Choose 'book', 'cancel', or 'exit'.");
+        synchronized (rooms) { // Critical section for room allocation
+            for (Room room : rooms) {
+                if (!room.isBooked()) {
+                    room.book();
+                    System.out.println("Room " + room.getRoomNumber() + " booked for " + request.getGuestName());
+                    return;
                 }
-            } catch (BookingException e) {
-                System.out.println("Operation Failed: " + e.getMessage());
             }
+            System.out.println("No rooms available for " + request.getGuestName());
+        }
+    }
 
-            inventory.displayInventory();
+    public int availableRooms() {
+        synchronized (rooms) {
+            int count = 0;
+            for (Room room : rooms) {
+                if (!room.isBooked()) count++;
+            }
+            return count;
+        }
+    }
+}
+
+// Runnable that simulates booking requests being processed concurrently
+class BookingProcessor implements Runnable {
+    private final Hotel hotel;
+
+    public BookingProcessor(Hotel hotel) {
+        this.hotel = hotel;
+    }
+
+    @Override
+    public void run() {
+        hotel.processBooking();
+    }
+}
+
+public class Bookmystayapp {
+    public static void main(String[] args) throws InterruptedException {
+        Hotel hotel = new Hotel(5); // Hotel with 5 rooms
+
+        // Simulate multiple guests sending booking requests concurrently
+        String[] guests = {"Alice", "Bob", "Charlie", "Diana", "Ethan", "Fiona", "George"};
+
+        for (String guest : guests) {
+            hotel.addBookingRequest(new BookingRequest(guest));
         }
 
-        scanner.close();
+        // Create a thread pool to process booking requests concurrently
+        ExecutorService executor = Executors.newFixedThreadPool(3); // 3 threads
+        for (int i = 0; i < guests.length; i++) {
+            executor.execute(new BookingProcessor(hotel));
+        }
+
+        executor.shutdown();
+        executor.awaitTermination(10, TimeUnit.SECONDS);
+
+        System.out.println("Booking simulation completed. Available rooms: " + hotel.availableRooms());
     }
 }
